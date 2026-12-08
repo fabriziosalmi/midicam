@@ -1,0 +1,58 @@
+[project]
+name = "midicam"
+version = "1.0.0"
+description = "Low-latency macOS webcam-to-CoreMIDI air-hand and ArUco paper controller, native for OldSchoolBox MKII and any MIDI synth or DAW."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Fabrizio Salmi", email = "1569108+fabriziosalmi@users.noreply.github.com" },
+]
+requires-python = ">=3.12"
+keywords = [
+    "midi",
+    "coremidi",
+    "macos",
+    "webcam",
+    "mediapipe",
+    "aruco",
+    "opencv",
+    "synthesizer",
+    "dj-controller",
+    "oldschoolbox",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: MacOS X",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: MacOS :: MacOS X",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Sound/Audio :: MIDI",
+]
+dependencies = [
+    "mediapipe>=1.2.3",
+    "opencv-python>=5.1.0.95",
+    "python-rtmidi>=1.5.8",
+]
+
+[project.urls]
+Homepage = "https://github.com/fabriziosalmi/midicam"
+Repository = "https://github.com/fabriziosalmi/midicam"
+Issues = "https://github.com/fabriziosalmi/midicam/issues"
+
+[project.scripts]
+midicam = "midicam.app:main"
+
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B"]
+ignore = ["E501"]

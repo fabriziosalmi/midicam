@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --frozen
+
+      - name: Lint with ruff
+        run: uvx ruff check src tests midicam.py
+
+      - name: Run unit and contract tests
+        run: uv run python -m unittest discover -s tests -v
+
+      - name: Verify CLI entrypoints and doctor
+        run: |
+          uv run midicam --version
+          uv run midicam --list-presets
+          uv run midicam --doctor
+
+      - name: Build wheel and sdist
+        run: uv build

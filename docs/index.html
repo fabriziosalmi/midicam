@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>MidiCam - macOS Webcam-to-CoreMIDI Controller</title>
+  <meta name="description" content="Low-latency macOS webcam-to-CoreMIDI air-hand and ArUco paper controller, native for OldSchoolBox MKII and any MIDI synth or DAW.">
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #111113;
+      --surface-hover: #18181b;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.12);
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Top Nav */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(9, 9, 11, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-size: 15px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 48px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: clamp(2rem, 5vw, 3.1rem);
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      line-height: 1.08;
+      max-width: 18ch;
+    }
+
+    .lead {
+      margin: 0 0 28px;
+      max-width: 62ch;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.65;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+
+    .btn:hover {
+      background: var(--surface-hover);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .btn-primary {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+    }
+
+    .btn-primary:hover {
+      background: #e4e4e7;
+      border-color: #e4e4e7;
+    }
+
+    .cmd-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text);
+      overflow-x: auto;
+    }
+
+    .cmd-box code {
+      white-space: nowrap;
+    }
+
+    .copy-btn {
+      flex-shrink: 0;
+      padding: 4px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    /* Metrics Strip */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-top: 32px;
+    }
+
+    .metric {
+      background: var(--bg);
+      padding: 16px 18px;
+    }
+
+    .metric-val {
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .metric-lbl {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--dim);
+    }
+
+    /* Sections */
+    section {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+    }
+
+    .section-desc {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 14px;
+      max-width: 66ch;
+    }
+
+    /* Cards Grid */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      padding: 20px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* Code blocks */
+    pre {
+      margin: 0;
+      padding: 18px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: #d4d4d8;
+      overflow-x: auto;
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+    }
+
+    p code, td code, li code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+    }
+
+    th {
+      padding: 11px 14px;
+      font-weight: 500;
+      font-size: 12px;
+      color: var(--dim);
+      border-bottom: 1px solid var(--border);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    td:first-child {
+      color: var(--text);
+      font-family: var(--mono);
+      white-space: nowrap;
+    }
+
+    .kbd {
+      display: inline-block;
+      min-width: 22px;
+      padding: 1px 6px;
+      text-align: center;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+
+    /* Footer */
+    footer {
+      padding: 36px 0 48px;
+      font-size: 13px;
+      color: var(--dim);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    footer a:hover {
+      color: var(--text);
+    }
+
+    @media (max-width: 768px) {
+      .metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .nav-links {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <span class="dot" aria-hidden="true"></span>
+        <span>MidiCam</span>
+        <span class="pill">v1.0.0</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#presets">Presets</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#cli">CLI</a>
+        <a href="#shortcuts">Shortcuts</a>
+        <a href="https://github.com/fabriziosalmi/midicam">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-meta">
+        <span class="pill">macOS CoreMIDI + AVFoundation</span>
+        <span class="pill">Native OldSchoolBox MKII</span>
+      </div>
+      <h1>Webcam to CoreMIDI, built for macOS.</h1>
+      <p class="lead">
+        Standalone air-hand and printed A4 ArUco paper controller. Emits low-latency virtual CoreMIDI
+        messages directly to OldSchoolBox MKII or any macOS DAW and synthesizer without adding vision
+        dependencies to your audio engine.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/fabriziosalmi/midicam/releases/tag/v1.0.0">Release v1.0.0</a>
+        <a class="btn" href="oldschoolbox-paper-pad-a4.svg" download>Download A4 Paper Pad SVG</a>
+        <a class="btn" href="https://github.com/fabriziosalmi/midicam">Source on GitHub</a>
+      </div>
+
+      <div class="cmd-box">
+        <code id="install-cmd">git clone https://github.com/fabriziosalmi/midicam.git && cd midicam && uv sync && uv run midicam</code>
+        <button class="copy-btn" type="button" id="copy-btn">Copy</button>
+      </div>
+
+      <div class="metrics" aria-label="Verified Apple M4 Pro benchmarks">
+        <div class="metric">
+          <div class="metric-val">1.18 ms</div>
+          <div class="metric-lbl">ArUco frame latency (~850 FPS)</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val">32 ms</div>
+          <div class="metric-lbl">CLI cold-start (lazy imports)</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val">8 Presets</div>
+          <div class="metric-lbl">Paper ArUco + 7 air-hand modes</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val">16 / 16</div>
+          <div class="metric-lbl">Domain, adapter & contract tests</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Core Capabilities</h2>
+      <p class="section-desc">
+        Designed for live performance stability on macOS with zero IAC Driver setup, lazy ML loading,
+        and deterministic domain state machines.
+      </p>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Native CoreMIDI Virtual Port</h3>
+          <p>
+            Opens <code>OldSchoolBox Webcam</code> (or any custom <code>--port</code>) directly in CoreMIDI
+            with EMA smoothing, change-only deadband, and instant FX snap-back on exit or pause.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Low-Contrast ArUco Paper Pad</h3>
+          <p>
+            Tracks an A4 Portrait sheet with 4 <code>DICT_4X4_50</code> corner markers using CLAHE
+            contrast enhancement, sub-pixel corner refinement, Gaussian denoising, and 6-frame lock cadence.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Zero-Cost Lazy MediaPipe</h3>
+          <p>
+            Running in <code>paper1</code> mode never initializes MediaPipe or XNNPACK until you switch
+            to a hand preset. The model is cached atomically in <code>~/Library/Caches/midicam</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="presets">
+      <h2>Live Presets</h2>
+      <p class="section-desc">
+        Switch live with keys <span class="kbd">1</span>-<span class="kbd">7</span> and <span class="kbd">L</span>.
+        All CCs and Channel 16 control notes match OldSchoolBox MKII <code>MidiControllerPresets::MidiCamDj</code>
+        and <code>MidiRouter.h</code>.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Preset</th>
+              <th>Key</th>
+              <th>Right Hand / Surface</th>
+              <th>Left Hand / Modifiers</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>buildup</td>
+              <td><span class="kbd">1</span></td>
+              <td>Y: Wash-Out (<code>CC 42/45/43</code>), X: Delay FB (<code>CC 44</code>), Pinch: Dub Throw (<code>CC 48</code>). Fist/exit snaps back.</td>
+              <td>Fist: Kill Low (<code>CC 49</code>). 5F high: 1-Bar Fill (<code>Ch16 N56</code>). 1-4F: Scene A-D (<code>N52-55</code>).</td>
+            </tr>
+            <tr>
+              <td>acid303</td>
+              <td><span class="kbd">2</span></td>
+              <td>Bass 2 Acid: X Cutoff (<code>CC 27</code>), Y Reso (<code>CC 28</code>), Pinch EnvMod (<code>CC 29</code>). Fist = Freeze.</td>
+              <td>Bass 1: X Cutoff (<code>CC 22</code>), Y Reso (<code>CC 23</code>), Pinch Decay (<code>CC 25</code>). Fist = Freeze.</td>
+            </tr>
+            <tr>
+              <td>tekno</td>
+              <td><span class="kbd">3</span></td>
+              <td>X: Bipolar DJ Filter (<code>CC 42</code>, center deadzone <code>64</code>), Y: Master Drive (<code>CC 40</code>), Pinch: Delay.</td>
+              <td>X: Kick Drive (<code>CC 17</code>), Y: Rumble (<code>CC 19</code>), Pinch: Decay (<code>CC 15</code>). Fist hold: Fill.</td>
+            </tr>
+            <tr>
+              <td>arrange</td>
+              <td><span class="kbd">4</span></td>
+              <td>1-4F: Mute Kick/Snare/Bass/Acid (<code>Ch16 N36,37,42,43</code>). 5F high: Kick Solo (<code>N44</code>).</td>
+              <td>1-4F: Queue Scene A-D (<code>Ch16 N52-55</code>). Fist hold: 1-Bar Fill (<code>Ch16 N56</code>).</td>
+            </tr>
+            <tr>
+              <td>gridlock</td>
+              <td><span class="kbd">5</span></td>
+              <td>4 fingers map to <code>PERC1</code>, <code>PERC2</code>, <code>BASS</code>, <code>ACID</code> via quantized 8-bit mask (<code>Ch16 CC 110/111</code>).</td>
+              <td>4 fingers map to <code>KICK</code>, <code>SNARE</code>, <code>HATS</code>, <code>TOM</code>. <span class="kbd">G</span> cycles <code>1B/1/2B/1/4B/OFF</code>.</td>
+            </tr>
+            <tr>
+              <td>kick303</td>
+              <td><span class="kbd">6</span></td>
+              <td>303 Acid: X Cutoff (<code>CC 27</code>), Y Reso (<code>CC 28</code>), Pinch EnvMod (<code>CC 29</code>). Fist = Freeze.</td>
+              <td>Kick: X Drive (<code>CC 17</code>), Y Tune (<code>CC 14</code>), Pinch Rumble (<code>CC 19</code>). Fist: Kill Low. <span class="kbd">I</span> isolates.</td>
+            </tr>
+            <tr>
+              <td>paper1</td>
+              <td><span class="kbd">7</span></td>
+              <td>A4 4x8 pad grid: 8 Channels, Sampler A/B, 8 FX pads, Chaos X-Y pad (<code>CC 42/45/43</code> with snap-back).</td>
+              <td>Play/Stop (<code>N57</code>), Fill 1B (<code>N56</code>), Kill Low (<code>CC 49</code>), Dub Throw (<code>CC 48</code>). <span class="kbd">T</span> toggles Trig/Mute.</td>
+            </tr>
+            <tr>
+              <td>learn</td>
+              <td><span class="kbd">L</span></td>
+              <td>Clean <code>CC 20</code> (X) and <code>CC 21</code> (Y) for 1-click DAW MIDI Learn. Fist = Freeze.</td>
+              <td>Clean <code>CC 22</code> (X) and <code>CC 23</code> (Y) for 1-click DAW MIDI Learn. Fist = Freeze.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <h2>Hexagonal Architecture</h2>
+      <p class="section-desc">
+        Pure Python domain logic under <code>src/midicam/domain/</code> has zero OpenCV, MediaPipe,
+        or CoreMIDI imports. Hardware boundaries live under <code>src/midicam/adapters/</code>.
+      </p>
+      <pre>midicam (console script) / midicam.py (dev shim)
+  -> src/midicam/app.py (composition root, lazy CLI, SIGTERM &amp; window lifecycle)
+       |-- domain/
+       |     |-- models.py       MIDI constants, HandFeatures, PaperPad, A4 v3 geometry
+       |     |-- ports.py        MidiOutputPort Protocol
+       |     |-- dj_engine.py    Air-hand preset state machine (Spring-Back, Freeze, Gridlock)
+       |     `-- paper_engine.py Paper pad hit / momentary / Chaos X-Y router
+       |-- adapters/
+       |     |-- midi_coremidi.py    Virtual CoreMIDI output with EMA smoothing &amp; deadband
+       |     |-- camera_avf.py       AVFoundation capture &amp; macOS system_profiler discovery
+       |     |-- vision_mediapipe.py Lazy-loaded MediaPipe HandLandmarker &amp; atomic cache
+       |     |-- vision_aruco.py     ArUco 4x4 tracker with CLAHE, subpix refine, 6-frame cadence
+       |     `-- ui_opencv.py        HUD &amp; interactive ControlDock (mouse faders + pills)
+       `-- assets/
+             `-- oldschoolbox-paper-pad-a4.svg (bundled printable A4 controller sheet)</pre>
+    </section>
+
+    <section id="cli">
+      <h2>CLI &amp; Diagnostics</h2>
+      <p class="section-desc">
+        Built-in macOS diagnostics verify CoreMIDI virtual port creation, AVFoundation camera
+        enumeration, MediaPipe model cache, and bundled assets in one command.
+      </p>
+      <pre>uv run midicam --doctor           # Verify macOS, CoreMIDI, cameras, model cache, SVG
+uv run midicam --self-test        # Headless end-to-end check (8/8 presets + low-contrast ArUco)
+uv run midicam --list-cameras     # List macOS cameras via system_profiler
+uv run midicam --list-midi        # List CoreMIDI input/output ports
+uv run midicam --export-pad       # Copy printable A4 Paper Pad SVG to current directory
+uv run midicam --preset learn --port "MidiCam Virtual"</pre>
+    </section>
+
+    <section id="shortcuts">
+      <h2>Keyboard Shortcuts &amp; ControlDock</h2>
+      <p class="section-desc">
+        The bottom ControlDock provides real-time mouse faders (<code>THRESH</code>, <code>AREA %</code>,
+        <code>COOLDOWN</code>, <code>SMOOTH</code>) and pills (<code>TRIG/MUTE</code>, <code>CLAHE/RAW</code>,
+        <code>BG</code>, <code>LOCK</code>, <code>CAM</code>, <code>SNAP</code>).
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Key</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="kbd">1</span>-<span class="kbd">7</span>, <span class="kbd">L</span></td>
+              <td>Switch preset live (<code>buildup</code>, <code>acid303</code>, <code>tekno</code>, <code>arrange</code>, <code>gridlock</code>, <code>kick303</code>, <code>paper1</code>, <code>learn</code>)</td>
+            </tr>
+            <tr>
+              <td><span class="kbd">V</span></td>
+              <td>Cycle available macOS webcams</td>
+            </tr>
+            <tr>
+              <td><span class="kbd">T</span> / <span class="kbd">K</span></td>
+              <td>Toggle Paper Pad <code>TRIGGER</code>/<code>MUTE</code> mode / toggle ArUco <code>CLAHE</code> boost</td>
+            </tr>
+            <tr>
+              <td><span class="kbd">B</span> / <span class="kbd">C</span></td>
+              <td>Re-calibrate Paper background / re-lock ArUco homography</td>
+            </tr>
+            <tr>
+              <td><span class="kbd">+</span> / <span class="kbd">-</span></td>
+              <td>Decrease / increase Paper hit sensitivity threshold</td>
+            </tr>
+            <tr>
+              <td><span class="kbd">G</span> / <span class="kbd">I</span> / <span class="kbd">X</span></td>
+              <td>Cycle Gridlock division / toggle Kick+303 isolation / swap Left and Right hands</td>
+            </tr>
+            <tr>
+              <td><span class="kbd">Space</span> / <span class="kbd">F</span></td>
+              <td>Play/Stop (<code>Ch16 N57</code>) / 1-Bar Fill (<code>Ch16 N56</code>)</td>
+            </tr>
+            <tr>
+              <td><span class="kbd">P</span> / <span class="kbd">R</span> / <span class="kbd">Q</span></td>
+              <td>Pause MIDI (resets active FX) / Reset FX to neutral / Quit cleanly</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    <span>MIT License. Built by <a href="https://github.com/fabriziosalmi">Fabrizio Salmi</a>.</span>
+    <span><a href="https://github.com/fabriziosalmi/midicam">GitHub</a> · <a href="https://github.com/fabriziosalmi/midicam/releases">Releases</a></span>
+  </footer>
+
+  <script>
+    const copyBtn = document.getElementById("copy-btn");
+    const cmdText = document.getElementById("install-cmd").textContent;
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(cmdText);
+        copyBtn.textContent = "Copied";
+        setTimeout(() => { copyBtn.textContent = "Copy"; }, 1600);
+      } catch {
+        copyBtn.textContent = "Failed";
+      }
+    });
+  </script>
+</body>
+</html>
