@@ -12,6 +12,40 @@ Standalone macOS webcam-to-CoreMIDI controller designed natively for **OldSchool
 
 ## Architecture
 
+### Signal Flow & Hexagonal Boundaries
+
+```mermaid
+flowchart LR
+    CAM["AVFoundation Webcam (macOS)"] --> APP["app.py (Event Loop & ControlDock)"]
+    APP -->|Preset 7: paper1| ARUCO["ArucoPaperAdapter (CLAHE + Homography)"]
+    APP -->|Presets 1-6, L| MP["MediaPipeHandAdapter (Lazy Loaded)"]
+
+    subgraph DOMAIN["Pure Domain (zero OpenCV / MediaPipe / CoreMIDI)"]
+        ARUCO --> PR["PaperMidiRouter"]
+        MP --> DJ["DjControllerEngine"]
+        PR --> PORT["MidiOutputPort Protocol"]
+        DJ --> PORT
+    end
+
+    PORT --> MIDI["CoreMidiAdapter (EMA + Deadband)"]
+    MIDI --> VPORT["Virtual CoreMIDI: OldSchoolBox Webcam"]
+    VPORT --> OSB["OldSchoolBox MKII (Auto-Connect)"]
+    VPORT --> DAW["Any macOS DAW / Synth"]
+```
+
+### MIDI Routing Map
+
+```mermaid
+flowchart LR
+    MC["MidiCam Virtual CoreMIDI Port"] --> CH1["Ch 1: CC 14-49 (Kick, Dual 303, Master FX) + Bass 1 Note 36"]
+    MC --> CH2["Ch 2: Acid / Bass 2 Note 48"]
+    MC --> CH10["Ch 10: Drum Triggers (36, 38, 42, 45, 48, 50)"]
+    MC --> CH16A["Ch 16 Notes: Mute 36-43, Solo 44-51, Scenes 52-55, Fill 56, Play 57"]
+    MC --> CH16B["Ch 16 CC: Gridlock Mask 110/111 + Quantize Division 112"]
+```
+
+### Module Layout
+
 ```text
 midicam (console script) / midicam.py (dev shim)
   -> src/midicam/app.py (composition root, CLI, signal & window lifecycle)
@@ -136,11 +170,33 @@ uv run midicam [OPTIONS]
 ### `7` - `paper1` (PAPER 1 ARUCO)
 - Tracks [`paper/oldschoolbox-paper-pad-a4.svg`](paper/oldschoolbox-paper-pad-a4.svg) (`210 x 297 mm`, 4 ArUco `DICT_4X4_50` corner markers IDs `0..3`).
 - Layout (4 columns x 8 rows):
-  - **Rows 1-2:** 8 Channels (`1 KICK`..`8 ACID`) - `TRIGGER` mode plays voice notes (`Ch 10` drums `36,38,42,45,48,50`, `Ch 1` Bass1 `36`, `Ch 2` Acid `48`); `MUTE` mode toggles `Ch 16 Notes 36-43`.
-  - **Rows 3-4:** `SAMPLER A` (`A1-A4`) and `SAMPLER B` (`B1-B4`).
-  - **Rows 5-6:** 8 Channel FX pads (`FX KICK`..`FX ACID`).
-  - **Rows 7-8 Left (2x2):** `CHAOS PAD` X-Y surface (`X -> CC 42` DJ Filter, `Y -> CC 45/43` Reverb/Delay with Spring-Back on lift).
-  - **Rows 7-8 Right (2x2):** `PLAY/STOP` (`Ch 16 Note 57`), `FILL 1B` (`Ch 16 Note 56`), `KILL LOW` (momentary `CC 49`), `DUB THROW` (momentary `CC 48`).
+
+```text
++-------------------------------------------------------------------+
+| [ArUco ID 0]         OLDSCHOOLBOX PAPER PAD v3       [ArUco ID 1] |
++-----------------+-----------------+---------------+---------------+
+| 1 KICK          | 2 SNARE         | 3 HATS        | 4 TOM         |  Rows 1-2:
+| 5 PERC 1        | 6 PERC 2        | 7 BASS        | 8 ACID        |  Trigger / Mute
++-----------------+-----------------+---------------+---------------+
+| SMPL A P1       | SMPL A P2       | SMPL A P3     | SMPL A P4     |  Rows 3-4:
+| SMPL B P1       | SMPL B P2       | SMPL B P3     | SMPL B P4     |  Sampler A / B
++-----------------+-----------------+---------------+---------------+
+| FX KICK         | FX SNARE        | FX HATS       | FX TOM        |  Rows 5-6:
+| FX PERC 1       | FX PERC 2       | FX BASS       | FX ACID       |  Channel FX
++-----------------+-----------------+---------------+---------------+
+|                                   | PLAY/STOP     | FILL 1B       |  Rows 7-8:
+|       CHAOS PAD (X-Y Surface)     +---------------+---------------+  Chaos X-Y +
+|   X: DJ Filter  |  Y: Rev / Dly   | KILL LOW      | DUB THROW     |  Live Controls
++-----------------+-----------------+---------------+---------------+
+| [ArUco ID 3]               A4 Portrait               [ArUco ID 2] |
++-------------------------------------------------------------------+
+```
+
+- **Rows 1-2:** 8 Channels (`1 KICK`..`8 ACID`) - `TRIGGER` mode plays voice notes (`Ch 10` drums `36,38,42,45,48,50`, `Ch 1` Bass1 `36`, `Ch 2` Acid `48`); `MUTE` mode toggles `Ch 16 Notes 36-43`.
+- **Rows 3-4:** `SAMPLER A` (`A1-A4`) and `SAMPLER B` (`B1-B4`).
+- **Rows 5-6:** 8 Channel FX pads (`FX KICK`..`FX ACID`).
+- **Rows 7-8 Left (2x2):** `CHAOS PAD` X-Y surface (`X -> CC 42` DJ Filter, `Y -> CC 45/43` Reverb/Delay with Spring-Back on lift).
+- **Rows 7-8 Right (2x2):** `PLAY/STOP` (`Ch 16 Note 57`), `FILL 1B` (`Ch 16 Note 56`), `KILL LOW` (momentary `CC 49`), `DUB THROW` (momentary `CC 48`).
 
 ### `L` - `learn` (MIDI LEARN)
 - Emits 4 clean CCs (`CC 20/21` Right X/Y, `CC 22/23` Left X/Y) with closed fist = Freeze/Hold for 1-click MIDI Learn in any DAW or synth.
