@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+type: software
+message: "If you use midicam in research, benchmarks, or production documentation, please cite it as below."
+title: "midicam"
+abstract: "Low-latency macOS webcam-to-CoreMIDI air-hand and ArUco paper controller, native for OldSchoolBox MKII and any MIDI synth or DAW."
+authors:
+  - family-names: "Salmi"
+    given-names: "Fabrizio"
+    alias: "fabriziosalmi"
+repository-code: "https://github.com/fabriziosalmi/midicam"
+url: "https://github.com/fabriziosalmi/midicam"
+license: "MIT"
+version: "1.0.0"
+date-released: "2026-12-08"
+keywords:
+  - "python"
+  - "audio-dsp"
+  - "music-technology"
+  - "open-source"
